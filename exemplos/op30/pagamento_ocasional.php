@@ -1,11 +1,13 @@
 <?php
 /**
- * Exemplo: pagamento de quota de condomínio via Pay by Link lusopay - Operação 30 (Transação Ocasional)
+ * Pagamentos ocasionais via Pay by Link lusopay - Operação 30 (Transação Ocasional)
+ * Os valores por defeito são um exemplo (quota de condomínio); muda-os conforme o pagamento.
  *
- *   Ordenante    = condómino que paga a quota (é a ele que são faturados os custos -> FEE_BEARER=ORD)
- *   Beneficiário = o condomínio (recebe os fundos no IBAN indicado em DIBAN)
+ *   Ordenante    = quem paga (com FEE_BEARER=ORD é a ele que são faturados os custos lusopay)
+ *   Beneficiário = quem recebe os fundos no IBAN indicado em DIBAN
+ *   Terceiro     = (opcional) quem suporta os custos quando FEE_BEARER=TER
  *
- * Correr localmente:  php -S localhost:8000   e abrir http://localhost:8000/condominio.php
+ * Correr localmente:  php -S localhost:8000   e abrir http://localhost:8000/pagamento_ocasional.php
  * Credenciais: variáveis de ambiente LUSOPAY_USER / LUSOPAY_PASS (da SOFTWARE HOUSE) ou editar abaixo.
  */
 
@@ -18,7 +20,7 @@ $CONFIG = [
         : 'https://dev.lusopay.com:8444/web_dev/api',
 ];
 
-// Valores por defeito do exemplo (condomínio fictício)
+// Valores por defeito de exemplo (dados fictícios: quota de condomínio)
 $defaults = [
     // Pedido
     'PID' => getenv('LUSOPAY_PID') ?: 'cliente07',   // Identificador Público de Conta do teu cliente
@@ -28,12 +30,12 @@ $defaults = [
     'ED'  => date('Y-m-d', strtotime('+15 days')),
     'UF'  => 'https://www.exemplo.pt/lusopay/retorno',
 
-    // Ordenante (condómino) - é a ele que se fatura
+    // Ordenante (quem paga) - com FEE_BEARER=ORD é a ele que se fatura
     'PN' => 'Maria Condomina', 'PE' => 'maria@exemplo.pt', 'VAT' => '123456789',
     'BA' => 'Rua das Flores 12, 3A', 'BZC' => '1000-100', 'BC' => 'Lisboa', 'BCC' => 'PT',
     'PMOB' => '912345678', 'PMOB_COUNTRY' => 'PT',
 
-    // Beneficiário (condomínio)
+    // Beneficiário (quem recebe)
     'BEN_NAME' => 'Condominio do Edificio Rua das Flores 12',
     'BEN_TYPE' => 'CICSPJ',
     'BEN_VAT' => '901234567',
@@ -63,7 +65,7 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function buildParams(array $v): array {
     $p = [
         'L' => 'pt_PT', 'CUR' => 'EUR', 'OP' => '30', 'GMR' => 'false', 'OL' => 'false',
-        'OID' => 'COND-' . date('YmdHis') . '-' . random_int(100, 999),   // OID+PID único
+        'OID' => 'OCAS-' . date('YmdHis') . '-' . random_int(100, 999),   // OID+PID único
         'PID' => $v['PID'],
         'AMT' => number_format((float)str_replace(',', '.', $v['AMT']), 2, '.', ''),
         'MSG' => $v['MSG'], 'PYM' => $v['PYM'], 'UF' => $v['UF'],
@@ -160,7 +162,7 @@ $bool = ['false' => 'Não', 'true' => 'Sim'];
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quota de Condomínio – Pay by Link OP 30</title>
+<title>Pagamentos Ocasionais – Pay by Link OP 30</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1d2733; margin: 0; padding: 24px 16px; }
   .wrap { max-width: 980px; margin: 0 auto; }
@@ -186,7 +188,7 @@ $bool = ['false' => 'Não', 'true' => 'Sim'];
 </head>
 <body>
 <div class="wrap">
-  <h1>Pagamento de quota de condomínio</h1>
+  <h1>Pagamentos ocasionais</h1>
   <p class="lead">Pay by Link lusopay · Operação 30 (Transação Ocasional) · ambiente <strong><?= h(LUSOPAY_ENV) ?></strong></p>
 
   <?php if ($errors): ?>
@@ -199,7 +201,7 @@ $bool = ['false' => 'Não', 'true' => 'Sim'];
       <strong>Resposta da API</strong> — HTTP <?= h($result['http']) ?>
       <?php if ($result['error']): ?><p>Erro cURL: <?= h($result['error']) ?></p><?php endif; ?>
       <?php if ($link): ?>
-        <p>Link de pagamento gerado. Envia-o ao condómino:</p>
+        <p>Link de pagamento gerado. Envia-o a quem vai pagar:</p>
         <a class="paylink" href="<?= h($link) ?>" target="_blank" rel="noopener">Abrir página de pagamento</a>
         <p class="note" style="word-break: break-all"><?= h($link) ?></p>
       <?php endif; ?>
@@ -220,14 +222,14 @@ $bool = ['false' => 'Não', 'true' => 'Sim'];
             field('PYM', 'Métodos (sem P4/P7/P8/P9)', $v); field('ED', 'Data limite', $v, 'date'); field('UF', 'URL de retorno', $v, 'url'); ?>
     </div></fieldset>
 
-    <fieldset><legend>Ordenante — condómino que paga</legend><div class="grid">
+    <fieldset><legend>Ordenante — quem paga</legend><div class="grid">
       <?php field('PN', 'Nome', $v); field('PE', 'E-mail', $v, 'email'); field('VAT', 'NIF', $v);
             field('BA', 'Morada', $v); field('BZC', 'Código postal', $v); field('BC', 'Cidade', $v); field('BCC', 'País', $v);
             field('PMOB', 'Telemóvel', $v); field('PMOB_COUNTRY', 'País do telemóvel', $v); ?>
     </div>
-    <p class="note">Se os deixares em branco, o Pay by Link pede-os ao condómino no formulário de pagamento.</p></fieldset>
+    <p class="note">Se os deixares em branco, o Pay by Link pede-os ao ordenante no formulário de pagamento.</p></fieldset>
 
-    <fieldset><legend>Beneficiário — condomínio</legend><div class="grid">
+    <fieldset><legend>Beneficiário — quem recebe</legend><div class="grid">
       <?php field('BEN_NAME', 'Denominação', $v);
             select('BEN_TYPE', 'Tipo', $v, ['CICSPJ' => 'CICSPJ – sem personalidade jurídica', 'PC' => 'PC – Pessoa Coletiva', 'PS' => 'PS – Pessoa Singular']);
             field('BEN_VAT', 'NIF', $v); field('BEN_CAE', 'CAE (facultativo)', $v); field('BEN_INST_SECTOR', 'Setor institucional', $v);
@@ -244,7 +246,7 @@ $bool = ['false' => 'Não', 'true' => 'Sim'];
     </div></div></fieldset>
 
     <fieldset><legend>Quem suporta os custos lusopay (a quem se fatura)</legend><div class="grid">
-      <?php select('FEE_BEARER', 'Responsável', $v, ['ORD' => 'ORD – Ordenante (condómino)', 'TER' => 'TER – Terceiro']);
+      <?php select('FEE_BEARER', 'Responsável', $v, ['ORD' => 'ORD – Ordenante (quem paga)', 'TER' => 'TER – Terceiro']);
             field('ORD_VAT_RATE', 'IVA se ORD (%)', $v); ?>
     </div>
     <div id="ter"><div class="grid" style="margin-top:12px">
